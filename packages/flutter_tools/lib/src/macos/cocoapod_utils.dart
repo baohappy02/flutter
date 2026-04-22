@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import '../base/common.dart';
 import '../base/fingerprint.dart';
 import '../build_info.dart';
 import '../cache.dart';
@@ -21,6 +22,19 @@ Future<void> processPodsIfNeeded(
   bool forceCocoaPodsOnly = false,
 }) async {
   final FlutterProject project = xcodeProject.parent;
+  final bool zeroCocoaPodsPolicyEnabled =
+      globals.platform.environment['BRICKCAL_ZERO_COCOAPODS'] == '1';
+
+  if (zeroCocoaPodsPolicyEnabled) {
+    if (forceCocoaPodsOnly) {
+      throwToolExit('BrickCal zero-CocoaPods policy disables CocoaPods fallback commands.');
+    }
+    if (xcodeProject.podfile.existsSync() || xcodeProject.podfileLock.existsSync()) {
+      throwToolExit(
+        'BrickCal zero-CocoaPods policy detected CocoaPods files at ${xcodeProject.podfile.path}. Remove them before continuing.',
+      );
+    }
+  }
 
   // When using Swift Package Manager, the Podfile may not exist so if there
   // isn't a Podfile, skip processing pods.

@@ -89,6 +89,47 @@ class DarwinDependencyManagement {
       hostPlatformIsMacOS: _hostPlatform.isMacOS,
     );
 
+    if (_hostPlatform.environment['BRICKCAL_ZERO_COCOAPODS'] == '1') {
+      final List<String> unsupportedPlugins = _plugins
+          .where((Plugin plugin) => plugin.platforms[platform.name] != null)
+          .where((Plugin plugin) {
+            final String? swiftPackagePath = plugin.pluginSwiftPackageManifestPath(
+              _fileSystem,
+              platform.name,
+            );
+            if (swiftPackagePath != null && _fileSystem.file(swiftPackagePath).existsSync()) {
+              return false;
+            }
+            final String? podspecPath = plugin.pluginPodspecPath(_fileSystem, platform.name);
+            return podspecPath != null && _fileSystem.file(podspecPath).existsSync();
+          })
+          .map((Plugin plugin) => plugin.name)
+          .toList()
+        ..sort();
+      if (unsupportedPlugins.isNotEmpty) {
+        throwToolExit(
+          'BrickCal zero-CocoaPods policy requires Package.swift support for every active ${platform.name} plugin. Missing Package.swift for: ${unsupportedPlugins.join(', ')}.',
+        );
+      }
+      if (xcodeProject.podfile.existsSync() || xcodeProject.podfileLock.existsSync()) {
+        throwToolExit('BrickCal zero-CocoaPods policy detected CocoaPods files at ${xcodeProject.podfile.path}. Remove them before continuing.');
+      }
+      final event = Event.flutterInjectDarwinPlugins(
+        platform: platform.name,
+        isModule: _project.isModule,
+        swiftPackageManagerUsable: true,
+        swiftPackageManagerFeatureEnabled: _featureFlags.isSwiftPackageManagerEnabled,
+        projectDisabledSwiftPackageManager: !_featureFlags.isSwiftPackageManagerEnabled,
+        projectHasSwiftPackageManagerIntegration:
+            xcodeProject.flutterPluginSwiftPackageInProjectSettings,
+        pluginCount: totalCount,
+        swiftPackageCount: totalCount,
+        podCount: 0,
+      );
+      _analytics.send(event);
+      return;
+    }
+
     final bool useCocoapods;
     if (xcodeProject.usesSwiftPackageManager) {
       useCocoapods = swiftPackageCount < totalCount;
