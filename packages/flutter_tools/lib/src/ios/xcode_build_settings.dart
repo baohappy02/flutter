@@ -180,9 +180,11 @@ Future<List<String>> _xcodeBuildSettingsLines({
     'FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=${globals.fs.path.normalize(packageDirectory)}',
   );
 
-  // Tell CocoaPods behavior to codesign in parallel with rest of scripts to speed it up.
-  // Value must be "true", not "YES". https://github.com/CocoaPods/CocoaPods/pull/6088
-  xcodeBuildSettings.add('COCOAPODS_PARALLEL_CODE_SIGN=true');
+  if (globals.platform.environment['BRICKCAL_ZERO_COCOAPODS'] != '1') {
+    // Tell CocoaPods behavior to codesign in parallel with rest of scripts to speed it up.
+    // Value must be "true", not "YES". https://github.com/CocoaPods/CocoaPods/pull/6088
+    xcodeBuildSettings.add('COCOAPODS_PARALLEL_CODE_SIGN=true');
+  }
 
   // Relative to FLUTTER_APPLICATION_PATH, which is [Directory.current].
   if (targetOverride != null) {
